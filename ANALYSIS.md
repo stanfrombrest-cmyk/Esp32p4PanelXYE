@@ -134,3 +134,21 @@ clangd не заработает. Заменить на относительны
 - Дисплей: через BSP waveshare/esp32_p4_wifi6_touch_lcd_4b v2.0.0 (RESET=27, BL=33/26) — ОК
 - Тач GT911: через BSP (SDA=7, SCL=8, RST=23) — ОК
 - ESP32-C6: ESP-Hosted 2.12.11 по SDIO (slot 1, 4-bit, 40MHz) — ОК
+
+## 8. Обновление 2026-12-14: объединение с OldProject (RS485 Modbus)
+
+- Создан компонент `components/rs485_modbus` — объединение
+  OldProject/modbus_control.c + rs485_control.c: LDO VO4 (питание RS485 3.3V),
+  Modbus RTU slave (UART1, 9600 8N1, UID=1, holding-регистры 1-4), та же структура
+  `holding_reg_params_t` и тот же API, что в OldProject (совместимо).
+- **Найден серьёзный конфликт GPIO**: в OldProject GPIO16 использовался как RTS-пин
+  RS485, но на этой плате GPIO16 — линия SDIO D2 к ESP32-C6 (WiFi через ESP-Hosted,
+  см. CONFIG_ESP_HOSTED_SDIO_PIN_D2=16). Дёргая GPIO16, RS485-код ломает WiFi.
+  В объединённом компоненте RTS по умолчанию отключён (UART_PIN_NO_CHANGE) —
+  у трансивера платы автоматическое управление направлением (по wiki Waveshare).
+- Добавлена тестовая страница Screen4 (RS485 MODBUS TEST): статус, значения
+  регистров R1-R4, счётчики REQ/WR, последнее событие, кнопка тестовой записи
+  "+1.0 C -> R1", кнопка BACK. Старые страницы (Screen1-3) сохранены, на главном
+  меню добавлена кнопка RS485 (Button3).
+- Обновлены main.c (инициализация RS485 + колбэк), idf_component.yml
+  (espressif/esp-modbus ^2.1.3), ui_handler (обновление страницы).

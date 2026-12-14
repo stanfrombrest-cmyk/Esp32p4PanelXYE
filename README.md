@@ -17,8 +17,11 @@ Ethernet IP101, WiFi 6 через ESP32-C6 (ESP-Hosted), BLE (NimBLE), ауди�
   устройству
 - MQTT: подключение из UI, сохранение кредов в NVS, LWT-статус, автопереподключение,
   периодическая публикация статуса раз в 20 с
+- RS485 Modbus RTU slave (esp-modbus 2.x): UART1 9600 8N1, Slave ID 1, holding-регистры
+  1-4 (уставки/нагреватели Screen2 и Screen3), питание через LDO VO4, тестовая
+  страница Screen4 со статистикой запросов/записей
 - UI: SquareLine Studio (LVGL 9.3): Screen1 — главное меню, Screen2 — настройки
-  WiFi/BLE/MQTT, Screen3 — термостат/данные
+  WiFi/BLE/MQTT, Screen3 — термостат/данные, Screen4 — тест RS485 Modbus
 
 ## Структура
 
@@ -31,6 +34,7 @@ components/
   ethernet/            — Ethernet: IP101, события link up/down, got IP
   ble_handler/         — NimBLE central: скан, GATT-клиент, чтение датчиков
   mqtt_handler/        — esp-mqtt клиент, NVS-креды, задачи публикации/реконнекта
+  rs485_modbus/        — RS485 (LDO VO4) + Modbus RTU slave (регистры 1-4, статистика)
 ```
 
 ## Сборка (ESP-IDF 6.0)
@@ -50,7 +54,8 @@ idf.py build flash monitor
 - WiFi: счётчик ретраев сбрасывается в connect → бесконечные попытки
 - BLE: подключение всегда с BLE_ADDR_PUBLIC — для устройств со static random адресом
   нужно сохранять тип адреса из скана
-- Реле (GPIO32/GPIO46) и RS485 (GPIO47/GPIO48) в коде пока не используются
+- Реле (GPIO32/GPIO46) пока не задействованы
+- ВНИМАНИЕ: GPIO16 занят линией SDIO D2 к ESP32-C6 — не использовать как RTS/GPIO!
 
 ## Лицензия
 

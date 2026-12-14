@@ -13,6 +13,7 @@ idf_component_register(
         ui_handler
         
         ethernet
+        rs485_modbus
         mqtt_handler
         bt
         waveshare__esp32_p4_wifi6_touch_lcd_4b

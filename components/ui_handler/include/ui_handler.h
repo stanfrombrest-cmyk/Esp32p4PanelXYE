@@ -37,6 +37,10 @@ void ui_load_mqtt_credentials_into_ui(void);
 void ui_update_temperature(float temp, float humidity);
 void ui_update_heater_state(bool on);
 
+// ===== RS485 MODBUS UI =====
+void ui_update_rs485_status(bool running, const char *err);
+void ui_rs485_refresh(void);
+
 // ===== ETHERNET UI =====
 void ui_update_ethernet_status(const char *ip, const char *mac);
 

@@ -18,7 +18,9 @@ extern void ui_event_Button2(lv_event_t * e);
 extern lv_obj_t * ui_Button2;
 extern void ui_event_Button1(lv_event_t * e);
 extern lv_obj_t * ui_Button1;
+extern void ui_event_Button3(lv_event_t * e);
 extern lv_obj_t * ui_Button3;
+extern lv_obj_t * ui_Button3_label;
 extern lv_obj_t * ui_Button5;
 // CUSTOM VARIABLES
 

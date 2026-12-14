@@ -31,6 +31,10 @@ dependencies:
   espressif/ip101:
     version: "^1.0.0"
   
+  # ===== ПРОМЫШЛЕННЫЕ ПРОТОКОЛЫ: RS485 MODBUS RTU =====
+  espressif/esp-modbus:
+    version: "^2.1.3"
+
   espressif/mqtt:
     version: "^1.0.0"
   

@@ -3,6 +3,7 @@
 #include "wifi_manager.h"
 #include "ble_handler.h"
 #include "mqtt_handler.h"
+#include "rs485_modbus.h"
 #include "esp_log.h"
 #include "lvgl.h"
 #include "esp_lvgl_port.h"
@@ -890,4 +891,97 @@ void ui_update_ethernet_status(const char *ip, const char *mac)
     }
 
     lvgl_port_unlock();
+}
+// ============================================================
+// ===== RS485 MODBUS TEST PAGE (Screen4) =====
+// ============================================================
+
+// Обновление всех виджетов тестовой страницы из состояния Modbus.
+// Вызывается из: колбэка Modbus (задача modbus_evt), события
+// SCREEN_LOADED и кнопки тестовой записи. Лочит LVGL сама.
+void ui_rs485_refresh(void)
+{
+    lvgl_port_lock(0);
+
+    if (ui_Screen4 != NULL) {
+        holding_reg_params_t *regs = modbus_get_registers();
+        modbus_stats_t stats;
+        modbus_get_stats(&stats);
+        char buf[64];
+
+        if (regs != NULL) {
+            snprintf(buf, sizeof(buf), "R1 ARC2 = %.1f C",
+                     regs->screen2.arc_value / 10.0);
+            lv_label_set_text(ui_rs485_r1, buf);
+
+            snprintf(buf, sizeof(buf), "R2 HEAT2 = %u",
+                     (unsigned)regs->screen2.heat_state);
+            lv_label_set_text(ui_rs485_r2, buf);
+
+            snprintf(buf, sizeof(buf), "R3 ARC3 = %.1f C",
+                     regs->screen3.arc_value / 10.0);
+            lv_label_set_text(ui_rs485_r3, buf);
+
+            snprintf(buf, sizeof(buf), "R4 HEAT3 = %u",
+                     (unsigned)regs->screen3.heat_state);
+            lv_label_set_text(ui_rs485_r4, buf);
+        }
+
+        snprintf(buf, sizeof(buf), "REQ: %u   WR: %u",
+                 (unsigned)stats.requests, (unsigned)stats.writes);
+        lv_label_set_text(ui_rs485_stats, buf);
+
+        if (stats.last_offset >= 0) {
+            snprintf(buf, sizeof(buf), "LAST: R%d = %u @ %u s",
+                     (int)stats.last_offset + 1,
+                     (unsigned)stats.last_value,
+                     (unsigned)stats.last_event_s);
+        } else {
+            snprintf(buf, sizeof(buf), "LAST: -");
+        }
+        lv_label_set_text(ui_rs485_last, buf);
+    }
+
+    lvgl_port_unlock();
+}
+
+// Событие открытия тестовой страницы - обновляем значения
+void rs485_screen_loaded_cb(lv_event_t *e)
+{
+    (void)e;
+    ui_rs485_refresh();
+}
+
+// Статус Modbus-подсистемы (вызывается из app_main)
+void ui_update_rs485_status(bool running, const char *err)
+{
+    lvgl_port_lock(0);
+
+    if (ui_rs485_status != NULL) {
+        if (running) {
+            lv_label_set_text(ui_rs485_status, "MODBUS: RUNNING");
+            lv_obj_set_style_text_color(ui_rs485_status,
+                                        lv_color_hex(0x33AD4A), 0);
+        } else {
+            lv_label_set_text(ui_rs485_status,
+                              (err != NULL) ? err : "MODBUS: STOPPED");
+            lv_obj_set_style_text_color(ui_rs485_status,
+                                        lv_color_hex(0xF44336), 0);
+        }
+    }
+
+    lvgl_port_unlock();
+}
+
+// Тестовая запись в R1 со страницы Screen4: +1.0 C, диапазон 150..360
+void ui_rs485_test_write(void)
+{
+    holding_reg_params_t *regs = modbus_get_registers();
+    if (regs != NULL) {
+        uint16_t v = regs->screen2.arc_value;
+        v = (v >= 360) ? 150 : (uint16_t)(v + 10);
+        modbus_update_screen2_arc(v);
+        ESP_LOGI(TAG, "RS485 test write: R1 -> %u (%.1f C)", v, v / 10.0);
+    }
+    ui_rs485_refresh();
 }

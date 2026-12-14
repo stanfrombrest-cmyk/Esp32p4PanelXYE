@@ -10,6 +10,7 @@ lv_obj_t * ui_Button2 = NULL;
 lv_obj_t * ui_Button1 = NULL;
 lv_obj_t * ui_Button3 = NULL;
 lv_obj_t * ui_Button5 = NULL;
+lv_obj_t * ui_Button3_label = NULL;
 // event funtions
 void ui_event_Button2(lv_event_t * e)
 {
@@ -17,6 +18,15 @@ void ui_event_Button2(lv_event_t * e)
 
     if(event_code == LV_EVENT_CLICKED) {
         _ui_screen_change(&ui_Screen2, LV_SCR_LOAD_ANIM_NONE, 0, 0, &ui_Screen2_screen_init);
+    }
+}
+
+void ui_event_Button3(lv_event_t * e)
+{
+    lv_event_code_t event_code = lv_event_get_code(e);
+
+    if(event_code == LV_EVENT_CLICKED) {
+        _ui_screen_change(&ui_Screen4, LV_SCR_LOAD_ANIM_NONE, 0, 0, &ui_Screen4_screen_init);
     }
 }
 
@@ -65,6 +75,15 @@ void ui_Screen1_screen_init(void)
     lv_obj_add_flag(ui_Button3, LV_OBJ_FLAG_SCROLL_ON_FOCUS);     /// Flags
     lv_obj_remove_flag(ui_Button3, LV_OBJ_FLAG_SCROLLABLE);      /// Flags
 
+    // Подпись на кнопке RS485 (страница теста Modbus)
+    ui_Button3_label = lv_label_create(ui_Button3);
+    lv_obj_set_width(ui_Button3_label, LV_SIZE_CONTENT);
+    lv_obj_set_height(ui_Button3_label, LV_SIZE_CONTENT);
+    lv_obj_set_align(ui_Button3_label, LV_ALIGN_CENTER);
+    lv_label_set_text(ui_Button3_label, "RS485");
+    lv_obj_set_style_text_font(ui_Button3_label, &lv_font_montserrat_20, 0);
+    lv_obj_set_style_text_color(ui_Button3_label, lv_color_hex(0xFFFFFF), LV_PART_MAIN | LV_STATE_DEFAULT);
+
     ui_Button5 = lv_button_create(ui_Screen1);
     lv_obj_set_width(ui_Button5, 181);
     lv_obj_set_height(ui_Button5, 132);
@@ -76,6 +95,7 @@ void ui_Screen1_screen_init(void)
 
     lv_obj_add_event_cb(ui_Button2, ui_event_Button2, LV_EVENT_ALL, NULL);
     lv_obj_add_event_cb(ui_Button1, ui_event_Button1, LV_EVENT_ALL, NULL);
+    lv_obj_add_event_cb(ui_Button3, ui_event_Button3, LV_EVENT_ALL, NULL);
 
 }
 
@@ -88,6 +108,7 @@ void ui_Screen1_screen_destroy(void)
     ui_Button2 = NULL;
     ui_Button1 = NULL;
     ui_Button3 = NULL;
+    ui_Button3_label = NULL;
     ui_Button5 = NULL;
 
 }

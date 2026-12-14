@@ -32,6 +32,9 @@
 // Ethernet
 #include "ethernet.h"
 
+// RS485 Modbus
+#include "rs485_modbus.h"
+
 static const char *TAG = "MAIN";
 
 // ============================================================
@@ -57,6 +60,7 @@ static void on_wifi_connected(const char *ip, const char *ssid, int rssi);
 static void network_task(void *arg);
 static void try_wifi_reconnect(void);
 static void mqtt_reconnect_from_nvs(void);
+static void on_modbus_registers_changed(holding_reg_params_t *params);
 
 // ============================================================
 // ===== КОЛБЭКИ BLE (как было) =====
@@ -108,6 +112,18 @@ static void on_sensor_data(ble_sensor_data_t *data) {
         ui_update_temperature(data->temperature, data->humidity);
         lvgl_port_unlock();
     }
+}
+
+
+// ============================================================
+// ===== КОЛБЭК MODBUS (из задачи modbus_evt) =====
+// ============================================================
+static void on_modbus_registers_changed(holding_reg_params_t *params)
+{
+    ESP_LOGI(TAG, "Modbus regs: R1=%u R2=%u R3=%u R4=%u",
+             params->screen2.arc_value, params->screen2.heat_state,
+             params->screen3.arc_value, params->screen3.heat_state);
+    ui_rs485_refresh();
 }
 
 // ============================================================
@@ -340,6 +356,24 @@ void app_main(void)
     mqtt_start_publish_task();
 
     ui_load_mqtt_credentials_into_ui();
+
+    // ===== 7a. RS485 / Modbus RTU slave =====
+    // Питание RS485 (LDO VO4 3.3V для GPIO47/48) - обязательно ДО modbus_init
+    esp_err_t ldo_ret = rs485_power_enable();
+    if (ldo_ret != ESP_OK) {
+        ESP_LOGE(TAG, "RS485 power (LDO VO4) failed: %s", esp_err_to_name(ldo_ret));
+        ui_update_rs485_status(false, "LDO VO4 FAIL");
+    } else {
+        esp_err_t mb_ret = modbus_init();
+        if (mb_ret == ESP_OK) {
+            modbus_register_callback(on_modbus_registers_changed);
+            ui_update_rs485_status(true, NULL);
+            ESP_LOGI(TAG, "RS485 Modbus slave started (ID=1, 9600 8N1, regs 1-4)");
+        } else {
+            ESP_LOGE(TAG, "Modbus init failed: %s", esp_err_to_name(mb_ret));
+            ui_update_rs485_status(false, "MODBUS INIT FAIL");
+        }
+    }
 
     // ===== 8. Главный цикл =====
     while (1) {

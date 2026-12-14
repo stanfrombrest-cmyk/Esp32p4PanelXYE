@@ -32,6 +32,7 @@ extern "C" {
 #include "screens/ui_Screen2.h"
 #include "screens/ui_Screen3.h"
 #include "screens/ui_Screen1.h"
+#include "screens/ui_Screen4.h"
 
 ///////////////////// VARIABLES ////////////////////
 
@@ -39,6 +40,11 @@ extern "C" {
 // EVENTS
 
 extern lv_obj_t * ui____initial_actions0;
+
+// RS485 test page refresh (strong impl in ui_handler, weak stub in ui_Screen4.c)
+void ui_rs485_refresh(void);
+void rs485_screen_loaded_cb(lv_event_t * e);
+void ui_rs485_test_write(void);
 
 // IMAGES AND IMAGE SETS
 LV_IMG_DECLARE(ui_img_33333_png);    // assets/33333.png
