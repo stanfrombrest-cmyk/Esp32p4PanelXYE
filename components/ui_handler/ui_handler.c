@@ -927,8 +927,9 @@ void ui_rs485_refresh(void)
             lv_label_set_text(ui_rs485_r4, buf);
         }
 
-        snprintf(buf, sizeof(buf), "REQ: %u   WR: %u",
-                 (unsigned)stats.requests, (unsigned)stats.writes);
+        snprintf(buf, sizeof(buf), "REQ: %u   WR: %u   CRC-ERR: %u",
+                 (unsigned)stats.requests, (unsigned)stats.writes,
+                 (unsigned)stats.crc_errors);
         lv_label_set_text(ui_rs485_stats, buf);
 
         if (stats.last_offset >= 0) {

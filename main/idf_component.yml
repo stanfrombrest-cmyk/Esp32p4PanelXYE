@@ -32,8 +32,9 @@ dependencies:
     version: "^1.0.0"
   
   # ===== ПРОМЫШЛЕННЫЕ ПРОТОКОЛЫ: RS485 MODBUS RTU =====
-  espressif/esp-modbus:
-    version: "^2.1.3"
+  # esp-modbus УБРАН (v2.1.3 падал на ESP32-P4: "mb notify queue creation error",
+  # ESP_ERR_INVALID_STATE). RS485 теперь через компонент components/rs485_modbus
+  # (чистый UART, FC03/FC06/FC16, CRC16).
 
   espressif/mqtt:
     version: "^1.0.0"

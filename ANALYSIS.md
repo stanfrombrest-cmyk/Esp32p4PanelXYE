@@ -152,3 +152,57 @@ clangd не заработает. Заменить на относительны
   меню добавлена кнопка RS485 (Button3).
 - Обновлены main.c (инициализация RS485 + колбэк), idf_component.yml
   (espressif/esp-modbus ^2.1.3), ui_handler (обновление страницы).
+
+## 9. Обновление 2026-12-14: RS485 не стартовал — диагностика и решение
+
+### 9.1. Симптом
+```
+I (14268) MODBUS: Initializing Modbus RTU slave...
+E (14288) mbc_serial.slave: mbc_serial_slave_controller_create(186): mb notify queue creation error.
+E (14288) mbc_serial.slave: mbc_serial_slave_create(239): mbc create returns (0x101).
+E (14298) MAIN: Modbus init failed: ESP_ERR_INVALID_STATE
+W (16888) H_SDIO_DRV: RX buffer alloc failed (len=1024); dropping read
+```
+Номера строк 186/187 и 239/240 точно совпадают с исходником esp-modbus **v2.1.3**
+(`modbus/mb_controller/serial/mbc_serial_slave.c`): NULL вернул
+`xQueueCreate(CONFIG_FMB_CONTROLLER_NOTIFY_QUEUE_SIZE, sizeof(mb_param_info_t))`,
+причём `xEventGroupCreate()` за 20 мс до этого прошёл успешно. В том же логе
+ESP-Hosted позже не смог выделить даже 1 КБ внутреннего буфера — в системе
+заканчивается **внутренняя RAM** (всего ~440 КБ heap_init, а её едят WiFi-remote,
+LWIP, NimBLE, esp-hosted, LVGL, MQTT). Важный вклад вносил NimBLE:
+`CONFIG_BT_NIMBLE_MEM_ALLOC_MODE_INTERNAL=y` — все его пулы аллоцировались
+из внутренней RAM.
+
+### 9.2. Что сделано
+1. **sdkconfig**: `CONFIG_BT_NIMBLE_MEM_ALLOC_MODE_EXTERNAL=y` (и legacy-алианс
+   `CONFIG_NIMBLE_MEM_ALLOC_MODE_EXTERNAL=y`) — NimBLE теперь берёт память из
+   PSRAM, освобождая десятки КБ внутренней RAM. Это лечит и варинги ESP-Hosted
+   `RX buffer alloc failed`.
+2. **esp-modbus убран из зависимостей** (`main/idf_component.yml`): управляемый
+   стек v2.1.3 на P4 нестабилен, для задачи "просто запустить" он не нужен.
+   Если позже понадобится полный стек (ASCII, TCP, master) — верните
+   `espressif/esp-modbus` и протестируйте на свежей версии (после 2.1.3).
+3. **components/rs485_modbus переписан на чистый UART** (без внешних стеков):
+   uart_driver_install(UART1, rx 1024) + своя задача `modbus_rx_task`, CRC16
+   (poly 0xA001), FC03/FC06/FC16, broadcast (адрес 0), исключения 0x01/0x02/0x03,
+   разделитель кадров — пауза на линии >= 1 тик (10 мс > T3.5=4 мс на 9600).
+   API и карта регистров прежние (`holding_reg_params_t`, `modbus_init()`,
+   статистика) — main.c, ui_handler и Screen4 изменений не потребовали.
+4. В статистику добавлен счётчик `crc_errors` (диагностика линии), он выводится
+   на Screen4 (REQ/WR/CRC-ERR).
+5. sdkconfig: записи `CONFIG_FMB_*` станут неактуальными и исчезнут при следующей
+   регенерации — это нормально.
+
+### 9.3. Прочие рекомендации по sdkconfig (пока не применены)
+- `CONFIG_COMPILER_OPTIMIZATION_DEBUG` (-Og) → можно переключить на
+  `CONFIG_COMPILER_OPTIMIZATION_PERF` (-O2): быстрее и меньше flash. Для активной
+  отладки -Og удобнее, решать по ситуации.
+- `CONFIG_LWIP_TCPIP_RECVMBOX_SIZE=32` — при активном трафике можно снизить до 8-16
+  (экономия внутренней RAM), или наоборот проверить на переполнение под нагрузкой.
+- `CONFIG_ESP_WIFI_SSID/PASSWORD` (myssid/mypassword) — нигде не используются,
+  можно вообще убрать секцию Example Configuration.
+
+## 10. Обновление 2026-12-14: чистка репозитория
+- Удалены мусорные файлы `1` и `OldProject/1` (1 байт, созданы случайно через
+  web-интерфейс GitHub).
+
