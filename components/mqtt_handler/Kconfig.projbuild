@@ -1,0 +1,28 @@
+menu "MQTT Handler Configuration"
+
+    config MQTT_HANDLER_BUTTON_COUNT
+        int "Number of buttons/switches"
+        default 3
+        range 1 10
+        help
+            Number of buttons/switches to expose to Home Assistant.
+
+    config MQTT_HANDLER_HA_DISCOVERY
+        bool "Enable Home Assistant Discovery"
+        default y
+        help
+            Enable MQTT Discovery for Home Assistant integration.
+
+    config MQTT_HANDLER_RETAIN_STATES
+        bool "Retain button states"
+        default y
+        help
+            Retain button states in MQTT broker.
+
+    config MQTT_HANDLER_RETAIN_LWT
+        bool "Retain LWT messages"
+        default y
+        help
+            Retain Last Will and Testament messages.
+
+endmenu

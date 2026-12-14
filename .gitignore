@@ -1,0 +1,23 @@
+# ESP-IDF build output
+build/
+build_*/
+sdkconfig.old
+
+# IDF Component Manager
+managed_components/
+dependencies.lock.bak
+
+# Editor / IDE junk
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+Thumbs.db
+
+# Eclipse project files metadata (optional, keep .project/.cproject if shared)
+.settings/*.bak
+
+# Crash logs / misc
+core
+*.log

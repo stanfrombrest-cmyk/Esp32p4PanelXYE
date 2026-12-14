@@ -1,0 +1,136 @@
+# Анализ проекта: найденные ошибки и предложения по улучшению
+
+Дата: 2026-12-14. Проект: ESP32-P4-86-Panel-ETH-2RO, ESP-IDF 6.0, LVGL 9.3.
+
+## 1. Критичные (дедлок, безопасность)
+
+### 1.1. Дедлок при MQTT disconnect/connect из UI
+`mqtt_switch_event_cb()` и `mqtt_connect_btn_event_cb()` (components/ui_handler/ui_handler.c)
+выполняются в задаче esp_lvgl_port, пока та держит `lvgl_port_lock`. Внутри вызывается
+`mqtt_disconnect_from_ui()` / `mqtt_connect_with_params()` → `esp_mqtt_client_stop()`
+и `esp_mqtt_client_destroy()`, которые ждут остановки MQTT-задачи. Но MQTT-задача при
+остановке шлёт `MQTT_EVENT_DISCONNECTED` → `connection_callback(false)` →
+`on_mqtt_connection()` (main.c) → `ui_update_mqtt_status()` → `lvgl_port_lock(0)`.
+Получается цикл: LVGL-задача ждёт MQTT-задачу, MQTT-задача ждёт LVGL lock → взаимная
+блокировка.
+
+Рекомендация:
+- в `on_mqtt_connection()` обновлять UI через `lv_async_call()` (не блокируя);
+- либо не вызывать stop/destroy из LVGL-колбэков — отправлять команду сетевой задаче
+  (уже есть `s_net_queue` в main.c).
+
+### 1.2. Реальные WiFi-креды в дефолтах Kconfig
+В `components/wifi/Kconfig.projbuild` стояли дефолты `Xiaomi_EEDD` / `xiaomiax6000`
+(похоже на реальные SSID/пароль). Репозиторий публичный → утечка.
+Заменены на `myssid` / `mypassword`. Значения нигде не используются в коде
+(wifi_manager читает SSID/пароль из NVS), так что замена ничего не ломает.
+Пароль при этом лучше сменить на роутере, раз он попал в чат/архив.
+
+## 2. Логические ошибки
+
+### 2.1. Бесконечные WiFi-ретраи
+`wifi_manager_connect()` сбрасывает `s_retry_count = 0`, но таймер ретрая
+`retry_timer_cb()` увеличивает его и зовёт connect → счётчик никогда не дойдёт до
+`MAX_RETRY_ATTEMPTS`, ретраи идут бесконечно каждые 5 с.
+Фикс: не сбрасывать счётчик в connect (или передавать attempt в connect).
+
+### 2.2. `ui_update_heater_state()`: текст всегда "HEATING"
+В обеих ветках (on/off) ставится один и тот же текст `HEATING`, меняется только цвет
+(ui_handler.c, ветка else должна ставить, например, "IDLE"/"OFF").
+
+### 2.3. BLE: тип адреса не сохраняется
+`ble_connect()` всегда подключается с `BLE_ADDR_PUBLIC`. Для устройств со static random
+адресом (LYWSD03MMC и большинство современных сенсоров) подключение может фейлиться.
+Нужно при скане сохранять `event->disc.addr.type` вместе с адресом и использовать его
+в `ble_gap_connect()`.
+
+### 2.4. NVS BLE-устройства перезаписывается при каждом подключении
+`on_connection_change()` (main.c) сохраняет устройство в NVS при любом успешном
+connect, включая автоподключение — сохранённый выбор затирается автоматически
+подключённым. Логично сохранять только при выборе пользователем.
+
+### 2.5. Двойная логика WiFi-ретраев
+`try_wifi_reconnect()` (main.c, 5 попыток) и retry-таймер wifi_manager (ещё 3 попытки)
+работают одновременно — при fallback после падения Ethernet попытки дублируются.
+
+## 3. Конфигурация сборки
+
+### 3.1. Дублирование Kconfig-символов
+`ESP_WIFI_SSID` / `ESP_WIFI_PASSWORD` объявлены и в `main/Kconfig.projbuild`, и в
+`components/wifi/Kconfig.projbuild` — Kconfig выдаёт предупреждение о повторном
+определении. Оба символа нигде не читаются — можно удалить оба файла целиком.
+
+### 3.2. Оптимизация
+`CONFIG_COMPILER_OPTIMIZATION_DEBUG=y` (-Og). Для релиза — `-O2`
+(CONFIG_COMPILER_OPTIMIZATION_PERF).
+
+### 3.3. Таблица разделов
+factory 8MB + storage 7MB ≈ 15.5MB из 32MB flash; 16MB не используется, OTA-слотов нет.
+На будущее (новое GUI с ассетами): либо otadata + ota_0/ota_1 (A/B-обновления),
+либо расширить storage под assets. Также нет партиции coredump — полезно добавить
+`coredump, data, coredump, ...` для отладки дедлоков/крашей.
+
+### 3.4. Имя проекта
+`CMakeLists.txt`: `project(app-template)` → стоит переименовать в реальное имя
+(например, `Esp32p4PanelXYE`).
+
+## 4. Мёртвый код / файлы
+
+- `components/mqtt_handler/mqtt_discovery.c`, `mqtt_discovery_thermostat.c`,
+  `include/mqtt_discovery.h` — не включены в CMakeLists, не компилируются (функционал
+  Home Assistant discovery удалён из кода). Удалить или восстановить.
+- `components/mqtt_handler/Kconfig.projbuild` — опции MQTT_HANDLER_* нигде не
+  используются.
+- `components/ui/images/ui_img_auto2_png.c`, `ui_img_ecco2_png.c`, `ui_img_heat2_png.c` —
+  не в CMakeLists и не объявлены в ui.h (заготовки под новое GUI). Либо убрать из репо,
+  либо добавить в сборку, когда будут использоваться.
+- `components/wifi/component.mk`, `components/mqtt_handler/component.mk` — legacy GNU
+  Make files, в ESP-IDF 6 не нужны.
+- `mqtt_publish_wifi_info()` — объявлена и реализована, но нигде не вызывается
+  (похоже, публикация статуса в MQTT не подключена: сейчас публикуется только "online").
+- Дублирующиеся typedef-ы колбэков wifi (`wifi_connected_cb_t` и т.п.) объявлены заново
+  в wifi_manager.c вместо wifi_manager.h.
+
+## 5. Прочее
+
+### 5.1. Двойной вызов lv_timer_handler
+`bsp_display_start()` уже запускает задачу esp_lvgl_port, которая сама вызывает
+`lv_timer_handler()`. Цикл в `app_main()` с повторным вызовом — лишняя нагрузка.
+Достаточно `vTaskDelete(NULL)` (или пустой цикл с vTaskDelay), UI-лочить через
+`bsp_display_lock()/bsp_display_unlock()`.
+
+### 5.2. `.clangd` с захардкоженным путём
+`CompilationDatabase: C:\Users\test\workspace\2\source2408\build` — на других машинах
+clangd не заработает. Заменить на относительный `build` (или убрать строку).
+
+### 5.3. Ethernet PHY reset
+`ethernet_start()` дёргает GPIO51 вручную, а в `phy_cfg.reset_gpio_num = -1`.
+Корректнее: `phy_cfg.reset_gpio_num = 51` — драйвер IP101 сам выполнит reset
+с нужными таймингами.
+
+### 5.4. Эмодзи в логах
+В ESP_LOGI/LOGW много эмодзи (✅⚠️ и т.п.) — в serial-консоли отображается мусором.
+Для чтения логов через idf.py monitor лучше убрать.
+
+### 5.5. CRLF-окончания
+Часть файлов (Kconfig.projbuild и др.) — с Windows CRLF. Для репо лучше LF + .gitattributes
+(`* text=auto`).
+
+### 5.6. README
+Был шаблонный ("ESP-IDF template app") — заменён на реальное описание проекта.
+
+## 6. Что не реализовано (план на будущее)
+
+- Реле 1/2: GPIO32 / GPIO46 — готовы к использованию, в коде не задействованы
+- RS485: GPIO47 (TXD) / GPIO48 (RXD), авто-направление — в коде нет
+- MQTT-подписка на командные топики (управление реле из HA), Home Assistant discovery
+- Питание MicroSD (GPIO45) / SPIFFS storage — партиция есть, ФС не монтируется
+- Аудио (ES8311/ES7210, PA GPIO53) — есть в BSP, не используется
+
+## 7. Соответствие железу (по wiki Waveshare)
+
+Используемые пины совпадают со схемой:
+- Ethernet: MDC=31, MDIO=52, RST=51 (IP101), PHY addr 1 — ОК
+- Дисплей: через BSP waveshare/esp32_p4_wifi6_touch_lcd_4b v2.0.0 (RESET=27, BL=33/26) — ОК
+- Тач GT911: через BSP (SDA=7, SCL=8, RST=23) — ОК
+- ESP32-C6: ESP-Hosted 2.12.11 по SDIO (slot 1, 4-bit, 40MHz) — ОК

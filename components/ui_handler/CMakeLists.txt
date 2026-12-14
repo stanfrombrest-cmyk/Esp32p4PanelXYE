@@ -1,0 +1,14 @@
+idf_component_register(
+    SRCS 
+        ui_handler.c
+    INCLUDE_DIRS 
+        "include"
+    REQUIRES 
+        ui
+        lvgl
+        esp_lvgl_port
+        driver
+        wifi
+        ble_handler
+        mqtt_handler
+)

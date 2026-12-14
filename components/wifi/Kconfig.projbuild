@@ -1,0 +1,30 @@
+menu "WiFi Configuration"
+
+    config ESP_WIFI_SSID
+        string "WiFi SSID"
+        default "myssid"
+        help
+            SSID (network name) to connect to.
+
+    config ESP_WIFI_PASSWORD
+        string "WiFi Password"
+        default "mypassword"
+        help
+            WiFi password (WPA or WPA2).
+
+    config ESP_MAXIMUM_RETRY
+        int "Maximum retry"
+        default 5
+        help
+            Maximum retry attempts to connect to WiFi.
+
+    config ESP_WIFI_SCAN_AUTH_MODE_THRESHOLD
+        int "WiFi Scan auth mode threshold"
+        default 3
+        range 0 7
+        help
+            Auth mode threshold:
+            0=OPEN, 1=WEP, 2=WPA_PSK, 3=WPA2_PSK,
+            4=WPA_WPA2_PSK, 5=WPA3_PSK, 6=WPA2_WPA3_PSK, 7=WAPI_PSK
+
+endmenu

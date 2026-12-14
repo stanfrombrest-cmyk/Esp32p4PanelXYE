@@ -1,0 +1,41 @@
+## IDF Component Manager Manifest File
+dependencies:
+  idf:
+    version: ">=6.0.0"
+  
+  waveshare/esp32_p4_wifi6_touch_lcd_4b:
+    version: "^2.0.0"
+  
+  lvgl/lvgl:
+    version: "^9.3.0"
+  
+  espressif/esp_lvgl_port:
+    version: "2.8.0"
+  
+  waveshare/esp_lcd_st7703:
+    version: "^2.0.0"
+  
+  espressif/esp_lcd_touch:
+    version: "^1.0.0"
+  
+  espressif/esp_lcd_touch_gt911:
+    version: "^1.0.0"
+  
+  # ===== ВОЗВРАЩАЕМ ESP-Hosted =====
+  espressif/esp_hosted:
+    version: ">=2.12.8"              # ← Важно! Версия с поддержкой PSRAM
+  
+  espressif/esp_wifi_remote:
+    version: "*"
+  
+  espressif/ip101:
+    version: "^1.0.0"
+  
+  espressif/mqtt:
+    version: "^1.0.0"
+  
+  espressif/cjson:
+    version: "^1.0.0"
+  
+  espressif/usb:
+    version: "^1.0.0"
